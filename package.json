@@ -1,0 +1,14 @@
+{
+  "name": "infra-demo-consulta",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "express": "5.2.1",
+    "ioredis": "5.8.2",
+    "kafkajs": "2.2.4",
+    "mysql2": "3.24.6"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
