@@ -21,6 +21,7 @@ cache.on('error', error => console.error('Redis:', error.message));
 
 const kafka = new Kafka({ clientId: 'demo-node-consulta', brokers: [KAFKA_BROKER] });
 const consumer = kafka.consumer({ groupId: 'demo-node-consulta' });
+const producer = kafka.producer({ allowAutoTopicCreation: false });
 const metrics = { ok: 0, failed: 0 };
 
 async function findOrder(id) {
@@ -44,6 +45,7 @@ await db.execute(`CREATE TABLE IF NOT EXISTS demo_pedidos (
 consumer.on(consumer.events.CRASH, ({ payload }) => {
   if (!payload.restart) process.exit(1);
 });
+await producer.connect();
 await consumer.connect();
 await consumer.subscribe({ topic: 'demo.pedidos.processados', fromBeginning: true });
 await consumer.run({
@@ -68,6 +70,13 @@ await consumer.run({
       console.error('Falha ao persistir:', error.message);
       throw error;
     }
+
+    await producer.send({
+      topic: 'demo.pedidos.persistidos',
+      acks: -1,
+      messages: [{ key: order.id, value: JSON.stringify({ id: order.id, status: 'persistido' }) }],
+    });
+    console.log(`confirmação de persistência publicada id=${order.id}`);
   },
 });
 const server = createApp(findOrder, metrics).listen(8080, '0.0.0.0');
@@ -76,6 +85,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.once(signal, async () => {
     server.close();
     await consumer.disconnect();
+    await producer.disconnect();
     cache.disconnect();
     await db.end();
   });
